@@ -786,7 +786,8 @@ function renderHistoryTable(records) {
   tbody.innerHTML = records.map(r => {
     const doc = r.documents;
     const errorCount = r.validation_errors?.length || 0;
-    const status = doc?.status || (r.is_reviewed ? 'reviewed' : 'extracted');
+    // Use the record's own is_reviewed flag, not the document-level status
+    const status = r.is_reviewed ? 'reviewed' : 'extracted';
 
     return `
       <tr class="clickable" data-record-id="${r.id}">

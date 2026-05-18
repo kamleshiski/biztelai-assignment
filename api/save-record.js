@@ -114,9 +114,28 @@ module.exports = async function handler(req, res) {
 
     const updatedRecords = await updateResponse.json();
 
-    // Update document status to 'reviewed' if marking as reviewed
+    // Update document status to 'reviewed' ONLY if ALL records for this document are reviewed
     if (document_id && (is_reviewed === true || is_reviewed === undefined)) {
       try {
+        // Check if any sibling records are still un-reviewed
+        const siblingResponse = await fetch(
+          `${SUPABASE_URL}/rest/v1/records?document_id=eq.${document_id}&is_reviewed=eq.false&id=neq.${id}&select=id`,
+          {
+            headers: {
+              'apikey': SUPABASE_ANON_KEY,
+              'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+            }
+          }
+        );
+
+        let allReviewed = true;
+        if (siblingResponse.ok) {
+          const unreviewed = await siblingResponse.json();
+          allReviewed = unreviewed.length === 0;
+        }
+
+        // Only mark document as 'reviewed' if all its records are now reviewed
+        const newDocStatus = allReviewed ? 'reviewed' : 'extracted';
         await fetch(`${SUPABASE_URL}/rest/v1/documents?id=eq.${document_id}`, {
           method: 'PATCH',
           headers: {
@@ -124,7 +143,7 @@ module.exports = async function handler(req, res) {
             'apikey': SUPABASE_ANON_KEY,
             'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
           },
-          body: JSON.stringify({ status: 'reviewed' })
+          body: JSON.stringify({ status: newDocStatus })
         });
       } catch (e) {
         console.error('Failed to update document status:', e);
